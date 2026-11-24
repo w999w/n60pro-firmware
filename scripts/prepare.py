@@ -377,6 +377,25 @@ restart() { start; }
 ''')
 usbled.chmod(0o755)
 
+# OpenClash 数据目录准备：必须在 OpenClash(99) 之前运行(40)，
+# 调用 openclash-datadir.sh 把 providers/rules 铺到 tmpfs，且绝不把 core 软链到 tmpfs。
+oc_datadir=SRC/'files/etc/init.d/openclash-datadir'
+oc_datadir.parent.mkdir(parents=True,exist_ok=True)
+oc_datadir.write_text('''#!/bin/sh /etc/rc.common
+START=40
+STOP=90
+USE_PROCD=0
+
+start() {
+	[ -x /usr/sbin/openclash-datadir.sh ] && /usr/sbin/openclash-datadir.sh
+}
+
+boot() { start; }
+restart() { start; }
+reload() { start; }
+''')
+oc_datadir.chmod(0o755)
+
 # Bandix 面板挪到「统计」下，与「图表」「设置」并列。
 bandix_menu=SRC/'files/usr/share/luci/menu.d/luci-app-bandix.json'
 bandix_menu.parent.mkdir(parents=True,exist_ok=True)
