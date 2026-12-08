@@ -35,12 +35,26 @@ jobs:
 
       # 只把真正影响产物的输入纳入指纹：源码/feeds 锁定、包选择、准备脚本、本工作流。
       # 文档、Wiki、README 的改动不会触发重复编译。
+      # 内核不在仓库里，prepare.py 每次都取上游最新的 Smart 资产。
+      # 先解析出资产名并入指纹，否则上游换了内核、指纹却不变，会误跳过编译。
+      - name: Resolve latest Smart core asset
+        id: core
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          asset=$(gh api repos/vernesong/mihomo/releases/tags/Prerelease-Alpha \
+            --jq '.assets[].name' | grep -E '^mihomo-linux-arm64-alpha-smart-[0-9a-f]+\.gz$' | sort -V | tail -1)
+          [ -n "$asset" ] || { echo "无法解析 Smart 内核资产名"; exit 1; }
+          echo "asset=$asset" >> "$GITHUB_OUTPUT"
+          echo "当前上游内核: $asset"
+
       - name: Compute build fingerprint
         id: fp
         run: |
           files=$(git ls-files 'source-lock.json' 'feeds-lock.json' 'config/*' 'scripts/*' '.github/workflows/build.yml')
           echo "inputs:"; echo "$files" | sed 's/^/  /'
-          hash=$(cat $files | sha256sum | cut -c1-16)
+          echo "core: ${{ steps.core.outputs.asset }}"
+          hash=$( { cat $files; echo "${{ steps.core.outputs.asset }}"; } | sha256sum | cut -c1-16)
           echo "hash=$hash" >> "$GITHUB_OUTPUT"
           echo "指纹: $hash"
 

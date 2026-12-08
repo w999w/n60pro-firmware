@@ -59,6 +59,10 @@ if not MODERN:
 
 # Ship the two verified arm64 cores, with no subscriptions or personal settings.
 def resolve_core_asset(key, spec):
+    if spec.get('asset'):
+        dl=f"https://github.com/{spec['repo']}/releases/download/{spec['release']}/{spec['asset']}"
+        print(f"{key}: 使用锁定资产 {spec['asset']}",flush=True)
+        return dl,spec.get('sha256')
     """解析内核下载地址。
 
     滚动发布（如 vernesong/mihomo 的 Prerelease-Alpha）会不断替换资产文件名，
