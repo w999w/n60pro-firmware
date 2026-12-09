@@ -279,6 +279,9 @@ uci -q commit system
 # enabled, otherwise /tmp/openclash is never created on boot and the
 # proxy_provider symlink dangles, making every provider pull fail.
 [ -x /etc/init.d/openclash-datadir ] && /etc/init.d/openclash-datadir enable
+# and the service itself must be enabled too, otherwise there is no S99 link and
+# OpenClash never starts on boot no matter what uci enable says.
+[ -x /etc/init.d/openclash ] && /etc/init.d/openclash enable
 # Pick data dirs by disk presence, then stage OpenClash onto tmpfs.
 # Use the boot variant here: it only edits config and never races the
 # about-to-start bandix service for port 8686.
