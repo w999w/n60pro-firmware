@@ -37,16 +37,14 @@ jobs:
       # 文档、Wiki、README 的改动不会触发重复编译。
       # 内核不在仓库里，prepare.py 每次都取上游最新的 Smart 资产。
       # 先解析出资产名并入指纹，否则上游换了内核、指纹却不变，会误跳过编译。
-      - name: Resolve latest Smart core asset
+      - name: Resolve OpenClash core version
         id: core
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
-          asset=$(gh api repos/vernesong/mihomo/releases/tags/Prerelease-Alpha \
-            --jq '.assets[].name' | grep -E '^mihomo-linux-arm64-alpha-smart-[0-9a-f]+\.gz$' | sort -V | tail -1)
-          [ -n "$asset" ] || { echo "无法解析 Smart 内核资产名"; exit 1; }
-          echo "asset=$asset" >> "$GITHUB_OUTPUT"
-          echo "当前上游内核: $asset"
+          ver=$(curl -fsSL --retry 3 --max-time 30 \
+            https://raw.githubusercontent.com/vernesong/OpenClash/core/master/core_version | head -1)
+          [ -n "$ver" ] || { echo "无法解析内核版本"; exit 1; }
+          echo "asset=$ver" >> "$GITHUB_OUTPUT"
+          echo "当前内核版本: $ver"
 
       - name: Compute build fingerprint
         id: fp
