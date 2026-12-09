@@ -199,7 +199,9 @@ uci set network.lan.ipaddr=192.168.6.1
 uci set network.lan.netmask=255.255.255.0
 uci commit network
 uci -q set openclash.config.enable=0
-uci -q set openclash.config.core_type=Smart
+uci -q set openclash.config.core_type=Meta
+uci -q set openclash.config.en_mode=redir-host
+uci -q set openclash.config.operation_mode=redir-host
 uci -q commit openclash
 uci -q set bandix.traffic.enabled=1
 uci -q set bandix.traffic.traffic_enable_storage=0
@@ -274,6 +276,10 @@ uci -q commit system
 # usbled runs after the led service: led resets blue:usb to 0 on start while
 # USB hotplug fires earlier, so the USB lamp would stay dark after reboot.
 [ -x /etc/init.d/usbled ] && /etc/init.d/usbled enable
+# openclash-datadir must start before openclash (START=40 vs 99) and must be
+# enabled, otherwise /tmp/openclash is never created on boot and the
+# proxy_provider symlink dangles, making every provider pull fail.
+[ -x /etc/init.d/openclash-datadir ] && /etc/init.d/openclash-datadir enable
 # Pick data dirs by disk presence, then stage OpenClash onto tmpfs.
 # Use the boot variant here: it only edits config and never races the
 # about-to-start bandix service for port 8686.
