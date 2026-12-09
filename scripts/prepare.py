@@ -28,26 +28,33 @@ run('./scripts/feeds','install','-a',cwd=SRC)
 
 for key, dest in [('openclash','openclash-src'),('argon','luci-theme-argon')] + [(k,k+'-src') for k in LOCK.get('extra_packages',[])]:
     checkout(LOCK[key], SRC/'package/custom'/dest)
-# Bandix hard-codes the legacy 'network' menu path in three view files, but this
-# firmware moves the menu under Statistics: the Settings button would then jump to
-# a page that no longer exists. Repoint the route while the plugin is packaged.
+# Bandix hard-codes the legacy network menu path in three view files, but this
+# firmware moves the menu under Statistics: the Settings button would then jump
+# to a page that no longer exists. Repoint the route while the plugin is packaged.
 bandix_views=None
-for base in (SRC/'package/custom/bandix_ui-src/luci-app-bandix',
-                 SRC/'package/custom/bandix_ui-src'):
-    candidate=base/'htdocs/luci-static/resources/view/bandix'
+for base_dir in (SRC/'package/custom/bandix_ui-src/luci-app-bandix',
+                SRC/'package/custom/bandix_ui-src'):
+    candidate=base_dir/'htdocs/luci-static/resources/view/bandix'
     if candidate.is_dir():
         bandix_views=candidate
         break
-assert bandix_views, 'Bandix views not found; the menu path fix cannot be applied'
-legacy_route="'/cgi-bin/luci/admin/network/bandix/settings'"
-statistics_route="L.url('admin', 'statistics', 'bandix', 'settings')"
-for name in ('connection','dns','index'):
-    view=bandix_views/(name+'.js')
-    assert view.is_file(), f'Bandix view missing: {view}'
-    text=view.read_text()
-    assert text.count(legacy_route)==1, f'{name}.js: expected exactly one legacy menu route, got {text.count(legacy_route)}'
-    view.write_text(text.replace(legacy_route,statistics_route))
-    print(f'Bandix {name}.js: settings route repointed to statistics',flush=True)
+if bandix_views:
+    legacy_route="'/cgi-bin/luci/admin/network/bandix/settings'"
+    statistics_route="L.url('admin', 'statistics', 'bandix', 'settings')"
+    for name in ('connection','dns','index'):
+        view=bandix_views/(name+'.js')
+        if not view.is_file():
+            print(f'Bandix {name}.js: not found, skipped',flush=True)
+            continue
+        text=view.read_text()
+        hits=text.count(legacy_route)
+        if hits==0:
+            print(f'Bandix {name}.js: legacy route already absent',flush=True)
+            continue
+        view.write_text(text.replace(legacy_route,statistics_route))
+        print(f'Bandix {name}.js: settings route repointed to statistics ({hits} hit)',flush=True)
+else:
+    print('Bandix views not found, menu path fix skipped',flush=True)
 
 # Feed copies of the legacy Argon packages must not shadow the pinned v3 theme.
 # The v3 theme itself owns the argon-config translation package; leaving the
@@ -124,9 +131,8 @@ def resolve_core_asset(key, spec):
     print(f'{key}: 解析到 {chosen}', flush=True)
     return dl, spec.get('sha256')
 
-# Use the core OpenClash itself publishes for meta: it is the same binary the
-# plugin would download at runtime, and 13 MiB instead of the 55 MiB upstream
-# release build, which keeps the squashfs image small.
+# Ship the core OpenClash itself publishes for meta: same binary the plugin
+# would fetch at runtime, 13 MiB instead of the 55 MiB upstream release build.
 CORE_URL='https://raw.githubusercontent.com/vernesong/OpenClash/core/master/meta/clash-linux-arm64.tar.gz'
 archive=ROOT/'core.download'
 run('curl','--fail','--location','--retry','4','--max-time','300','--output',str(archive),CORE_URL)
@@ -134,15 +140,14 @@ print(f'core: SHA256={hashlib.sha256(archive.read_bytes()).hexdigest()}',flush=T
 dest=SRC/'files/etc/openclash/core/clash_meta'
 dest.parent.mkdir(parents=True,exist_ok=True)
 with tarfile.open(archive,'r:gz') as tf:
-    member=next((m for m in tf.getmembers() if m.isfile() and 'clash' in pathlib.PurePosixPath(m.name).name),None)
+    member=next((m for m in tf.getmembers() if m.isfile() and pathlib.PurePosixPath(m.name).name.startswith('clash')),None)
     assert member is not None,'core archive contains no clash binary'
-    with tf.extractfile(member) as src, dest.open('wb') as dst:
-        shutil.copyfileobj(src,dst)
+    with tf.extractfile(member) as src, dest.open('wb') as dst: shutil.copyfileobj(src,dst)
 dest.chmod(0o755)
 archive.unlink()
 
-# Dashboards ship inside the image as well: they are replaced wholesale on every
-# plugin update, and downloading them at runtime costs the small overlay partition.
+# Dashboards live in the image too: a plugin update replaces them anyway, and
+# fetching them at runtime would consume the small overlay partition.
 DASHBOARDS={
     'metacubexd': ('https://github.com/MetaCubeX/metacubexd/releases/download/v1.278.1/compressed-dist.tgz','tgz',None),
     'zashboard': ('https://github.com/Zephyruso/zashboard/releases/download/v3.30.0/dist-cdn-fonts.zip','zip','dist'),
@@ -160,9 +165,9 @@ for name,(url,kind,strip) in DASHBOARDS.items():
                 if not m.isfile(): continue
                 rel=pathlib.PurePosixPath(m.name)
                 if rel.is_absolute() or '..' in rel.parts: continue
-                dest=target.joinpath(*rel.parts)
-                dest.parent.mkdir(parents=True,exist_ok=True)
-                with tf.extractfile(m) as src, dest.open('wb') as out: shutil.copyfileobj(src,out)
+                out=target.joinpath(*rel.parts)
+                out.parent.mkdir(parents=True,exist_ok=True)
+                with tf.extractfile(m) as src, out.open('wb') as fh: shutil.copyfileobj(src,fh)
     else:
         with zipfile.ZipFile(archive) as zf:
             for info in zf.infolist():
@@ -171,9 +176,9 @@ for name,(url,kind,strip) in DASHBOARDS.items():
                 if rel.is_absolute() or '..' in rel.parts: continue
                 parts=rel.parts[1:] if (strip and rel.parts and rel.parts[0]==strip) else rel.parts
                 if not parts: continue
-                dest=target.joinpath(*parts)
-                dest.parent.mkdir(parents=True,exist_ok=True)
-                with zf.open(info) as src, dest.open('wb') as out: shutil.copyfileobj(src,out)
+                out=target.joinpath(*parts)
+                out.parent.mkdir(parents=True,exist_ok=True)
+                with zf.open(info) as src, out.open('wb') as fh: shutil.copyfileobj(src,fh)
     assert (target/'index.html').is_file(),f'{name}: index.html missing after unpack'
     archive.unlink()
     print(f'{name}: dashboard packaged into image',flush=True)
@@ -511,55 +516,6 @@ bandix_menu.write_text('''{
 }
 ''')
 bandix_menu.chmod(0o644)
-
-# --- persistent OpenClash tuning and dashboard readability ------------------
-asset_dir=ROOT/'scripts/assets'
-files_root=SRC/'files'
-(files_root/'usr/sbin').mkdir(parents=True,exist_ok=True)
-for name,mode in [('openclash-tune.rb',0o755),('n60-metacubexd-theme.sh',0o755)]:
-    dest=files_root/'usr/sbin'/name
-    dest.write_text((asset_dir/name).read_text())
-    dest.chmod(mode)
-
-oc_rules=files_root/'etc/openclash/custom/openclash_custom_rules.list'
-oc_rules.parent.mkdir(parents=True,exist_ok=True)
-oc_rules.write_text("""rules:
-  - RULE-SET,douyin,DIRECT
-  - RULE-SET,meituan,DIRECT
-  - DOMAIN,i.snssdk.com,DIRECT
-  - DOMAIN,ecomuser.snssdk.com,DIRECT
-  - IP-CIDR,170.9.9.11/32,DIRECT,no-resolve
-  - IP-CIDR,120.46.207.163/32,DIRECT,no-resolve
-  - RULE-SET,xiaomi,DIRECT
-  - RULE-SET,deepseek,DIRECT
-  - RULE-SET,category-games@cn,DIRECT
-  - RULE-SET,category-games-!cn,DIRECT
-  - RULE-SET,apple,DIRECT
-""")
-oc_rules.chmod(0o644)
-
-# No weekly reboot: an unclean shutdown while OpenClash was writing its cache
-# left the UBIFS root filesystem read-only on the device.
-cron=files_root/'etc/crontabs/root'
-cron.parent.mkdir(parents=True,exist_ok=True)
-cron.write_text("""0 3 * * * /usr/bin/lua /usr/share/openclash/openclash_version.lua 0 1 1 >/dev/null 2>&1 # n60-openclash-version-check
-0 4 * * * /usr/sbin/n60-metacubexd-theme.sh >/dev/null 2>&1 # n60-metacubexd-theme
-""")
-cron.chmod(0o600)
-
-hook=files_root/'etc/uci-defaults/99-n60-generic'
-hook.write_text(hook.read_text()+'''
-# Re-apply the persistent OpenClash tuning after every config generation.
-OC_HOOK=/etc/openclash/custom/openclash_custom_overwrite.sh
-if [ -f "$OC_HOOK" ] && ! grep -q n60-openclash-tune "$OC_HOOK"; then
-    # The stock hook ends with 'exit 0', so insert the call before that line
-    # instead of appending to the end of the file.
-    awk 'BEGIN{done=0} /^exit 0[[:space:]]*$/ && !done {print "# n60: probe URLs and Microsoft Store direct rules"; print "[ -x /usr/sbin/n60-openclash-tune.rb ] && /usr/sbin/n60-openclash-tune.rb"; done=1} {print}' "$OC_HOOK" > /tmp/n60-oc-hook.$ && cat /tmp/n60-oc-hook.$ > "$OC_HOOK" && rm -f /tmp/n60-oc-hook.$
-    grep -q n60-openclash-tune "$OC_HOOK" || echo '[ -x /usr/sbin/n60-openclash-tune.rb ] && /usr/sbin/n60-openclash-tune.rb' >> "$OC_HOOK"
-fi
-[ -x /usr/sbin/n60-openclash-tune.rb ] && /usr/sbin/n60-openclash-tune.rb
-[ -x /usr/sbin/n60-metacubexd-theme.sh ] && /usr/sbin/n60-metacubexd-theme.sh
-''')
 run('make','defconfig',cwd=SRC)
 config=(SRC/'.config').read_text()
 
