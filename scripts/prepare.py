@@ -183,6 +183,19 @@ for name,(url,kind,strip) in DASHBOARDS.items():
     print(f'{name}: dashboard packaged into image',flush=True)
 
 
+# rc.local 在 S95 执行，早于 OpenClash 的 S99。providers/rules 放在 tmpfs，
+# 必须在这之前把目录建好，否则 proxy_provider 软链悬空、每次开机都拉不到订阅。
+# 实测 S40 的 openclash-datadir 在这版固件上并未真正执行，故用 rc.local 兜底。
+rc_local=SRC/'files/etc/rc.local'
+rc_local.parent.mkdir(parents=True,exist_ok=True)
+rc_local.write_text('''#!/bin/sh
+[ -x /usr/sbin/openclash-datadir.sh ] && /usr/sbin/openclash-datadir.sh
+
+exit 0
+''')
+rc_local.chmod(0o755)
+
+
 defaults=SRC/'files/etc/uci-defaults/99-n60-generic'
 defaults.parent.mkdir(parents=True,exist_ok=True)
 defaults.write_text('''#!/bin/sh
