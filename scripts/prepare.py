@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Prepare a pinned N60 Pro 2 GiB build; never reads router backups."""
-import gzip, hashlib, json, os, pathlib, re, shutil, subprocess, tarfile, urllib.request
+import gzip, hashlib, json, os, pathlib, re, shutil, subprocess, tarfile, urllib.request, zipfile
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 SRC = ROOT / 'openwrt'
@@ -140,6 +140,44 @@ with tarfile.open(archive,'r:gz') as tf:
         shutil.copyfileobj(src,dst)
 dest.chmod(0o755)
 archive.unlink()
+
+# Dashboards ship inside the image as well: they are replaced wholesale on every
+# plugin update, and downloading them at runtime costs the small overlay partition.
+DASHBOARDS={
+    'metacubexd': ('https://github.com/MetaCubeX/metacubexd/releases/download/v1.278.1/compressed-dist.tgz','tgz',None),
+    'zashboard': ('https://github.com/Zephyruso/zashboard/releases/download/v3.30.0/dist-cdn-fonts.zip','zip','dist'),
+}
+ui_dir=SRC/'files/usr/share/openclash/ui'
+for name,(url,kind,strip) in DASHBOARDS.items():
+    archive=ROOT/(name+'.download')
+    run('curl','--fail','--location','--retry','4','--max-time','300','--output',str(archive),url)
+    target=ui_dir/name
+    if target.exists(): shutil.rmtree(target)
+    target.mkdir(parents=True,exist_ok=True)
+    if kind=='tgz':
+        with tarfile.open(archive,'r:gz') as tf:
+            for m in tf.getmembers():
+                if not m.isfile(): continue
+                rel=pathlib.PurePosixPath(m.name)
+                if rel.is_absolute() or '..' in rel.parts: continue
+                dest=target.joinpath(*rel.parts)
+                dest.parent.mkdir(parents=True,exist_ok=True)
+                with tf.extractfile(m) as src, dest.open('wb') as out: shutil.copyfileobj(src,out)
+    else:
+        with zipfile.ZipFile(archive) as zf:
+            for info in zf.infolist():
+                if info.is_dir(): continue
+                rel=pathlib.PurePosixPath(info.filename)
+                if rel.is_absolute() or '..' in rel.parts: continue
+                parts=rel.parts[1:] if (strip and rel.parts and rel.parts[0]==strip) else rel.parts
+                if not parts: continue
+                dest=target.joinpath(*parts)
+                dest.parent.mkdir(parents=True,exist_ok=True)
+                with zf.open(info) as src, dest.open('wb') as out: shutil.copyfileobj(src,out)
+    assert (target/'index.html').is_file(),f'{name}: index.html missing after unpack'
+    archive.unlink()
+    print(f'{name}: dashboard packaged into image',flush=True)
+
 
 defaults=SRC/'files/etc/uci-defaults/99-n60-generic'
 defaults.parent.mkdir(parents=True,exist_ok=True)
