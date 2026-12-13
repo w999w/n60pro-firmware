@@ -1,22 +1,22 @@
 {
   "packages": {
     "url": "https://github.com/immortalwrt/packages.git",
-    "commit": "84bd86384928955b568988ca0e09e2c78c75173d"
+    "commit": "aac448d2694378962936c3f2b5cb5b45b68f489f"
   },
   "luci": {
     "url": "https://github.com/immortalwrt/luci.git",
-    "commit": "d6167ea0645cbd1327708d85f94824f42d0eb872"
+    "commit": "f510ed8fb75c05df11f00b660bf8a45364b56ac6"
   },
   "routing": {
     "url": "https://github.com/openwrt/routing.git",
-    "commit": "e49d76035aafb85ddc993b59271d8c7ba56b5362"
+    "commit": "ea8633da9c461a9bdc62a0323439d31180762e03"
   },
   "telephony": {
     "url": "https://github.com/openwrt/telephony.git",
-    "commit": "2618106d5846a4a542fdf5809f0d3ed228ce439b"
+    "commit": "06feffc2c154993f555b43756ef7db6dd7e58225"
   },
   "video": {
     "url": "https://github.com/openwrt/video.git",
-    "commit": "094bf58da6682f895255a35a84349a79dab4bf95"
+    "commit": "4616bdc1e5f811e98240ccae387970dcd1f39f8e"
   }
 }

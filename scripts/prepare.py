@@ -149,7 +149,7 @@ archive.unlink()
 # Dashboards live in the image too: a plugin update replaces them anyway, and
 # fetching them at runtime would consume the small overlay partition.
 DASHBOARDS={
-    'metacubexd': ('https://github.com/MetaCubeX/metacubexd/releases/download/v1.278.1/compressed-dist.tgz','tgz',None),
+    'metacubexd': ('https://github.com/MetaCubeX/metacubexd/releases/download/v1.280.1/compressed-dist.tgz','tgz',None),
 }
 ui_dir=SRC/'files/usr/share/openclash/ui'
 for name,(url,kind,strip) in DASHBOARDS.items():

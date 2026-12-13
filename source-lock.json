@@ -1,7 +1,7 @@
 {
   "firmware": {
     "url": "https://github.com/immortalwrt/immortalwrt.git",
-    "commit": "4fc16f2985a358bd43bb522e43f05395fcbd6ed5"
+    "commit": "fd1d588c866204832bd7dbefd1c22add17128454"
   },
   "openclash": {
     "url": "https://github.com/vernesong/OpenClash.git",
@@ -18,7 +18,9 @@
   "smart_core": {
     "repo": "vernesong/mihomo",
     "release": "Prerelease-Alpha",
-    "asset_pattern": "mihomo-linux-arm64-alpha-smart-[0-9a-f]+\\.gz"
+    "asset_pattern": "mihomo-linux-arm64-alpha-smart-[0-9a-f]+\\.gz",
+    "asset": "mihomo-linux-arm64-alpha-smart-1348c4d.gz",
+    "sha256": "dcad18c01c007ad0e1f74fc05f2a044689ecd0944d7ec838bed466f22922851b"
   },
   "series": "25.12",
   "extra_packages": [
