@@ -1,7 +1,7 @@
 {
   "firmware": {
     "url": "https://github.com/immortalwrt/immortalwrt.git",
-    "commit": "fd1d588c866204832bd7dbefd1c22add17128454"
+    "commit": "78eb1c4aeb24ef3f48676a682255beb7fa31bc8b"
   },
   "openclash": {
     "url": "https://github.com/vernesong/OpenClash.git",
